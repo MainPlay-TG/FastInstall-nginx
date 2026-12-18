@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import base64
-import json
 import os
 import re
 import shutil
@@ -40,7 +39,9 @@ def api_get(url: str) -> dict:
 def repository_info() -> tuple[str, str]:
     info = api_get(API)
     branch = info["default_branch"]
-    tree = api_get(f"{API}/git/trees/{quote(branch, safe='')}?recursive=1")
+    commit = api_get(f"{API}/commits/{quote(branch, safe='')}")
+    tree_sha = commit["commit"]["tree"]["sha"]
+    tree = api_get(f"{API}/git/trees/{tree_sha}?recursive=1")
     if tree.get("truncated"):
         raise RuntimeError("GitHub вернул неполное дерево репозитория")
     return branch, tree["tree"]
@@ -51,7 +52,8 @@ def get_file(path: str, branch: str) -> bytes:
     item = api_get(url)
     if item.get("type") != "file" or item.get("encoding") != "base64":
         raise RuntimeError(f"Не удалось получить файл {path} через GitHub API")
-    return base64.b64decode(item["content"], validate=True)
+    encoded = re.sub(r"\s+", "", item["content"])
+    return base64.b64decode(encoded, validate=True)
 
 
 def read_os_release() -> dict[str, str]:
